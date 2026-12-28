@@ -1,0 +1,262 @@
+{
+ "titulo": "Centralized inspection with AWS Network Firewall",
+ "subtitulo": "Spoke VPCs reach the internet and each other only through the firewall. Terraform, not applied yet.",
+ "idioma": "en",
+ "largura": 1500,
+ "altura": 670,
+ "titulo_fluxos": "READING THE DIAGRAM",
+ "legenda": {
+  "fluxo": "Flow",
+  "neutra": "Component without icon"
+ },
+ "zonas": [
+  {
+   "tipo": "conta",
+   "x": 220,
+   "y": 12,
+   "w": 1050,
+   "h": 646,
+   "rotulo": "AWS Cloud"
+  },
+  {
+   "tipo": "regiao",
+   "x": 234,
+   "y": 50,
+   "w": 1022,
+   "h": 596,
+   "rotulo": "us-east-1"
+  }
+ ],
+ "caixas": [
+  {
+   "id": "app",
+   "x": 40,
+   "y": 90,
+   "w": 170,
+   "h": 130,
+   "titulo": "Spoke VPC: app",
+   "linhas": [
+    "10.1.0.0/16"
+   ],
+   "estilo": "aws",
+   "aws": "vpc"
+  },
+  {
+   "id": "data",
+   "x": 40,
+   "y": 510,
+   "w": 170,
+   "h": 130,
+   "titulo": "Spoke VPC: data",
+   "linhas": [
+    "10.2.0.0/16"
+   ],
+   "estilo": "aws",
+   "aws": "vpc"
+  },
+  {
+   "id": "tgw",
+   "x": 290,
+   "y": 300,
+   "w": 170,
+   "h": 130,
+   "titulo": "Transit Gateway",
+   "linhas": [
+    "two route tables",
+    "appliance mode"
+   ],
+   "estilo": "aws",
+   "aws": "tgw"
+  },
+  {
+   "id": "nfw",
+   "x": 540,
+   "y": 300,
+   "w": 170,
+   "h": 130,
+   "titulo": "Network Firewall",
+   "linhas": [
+    "one endpoint per zone",
+    "default deny"
+   ],
+   "estilo": "aws",
+   "aws": "nfw"
+  },
+  {
+   "id": "nat",
+   "x": 790,
+   "y": 300,
+   "w": 170,
+   "h": 130,
+   "titulo": "NAT gateways",
+   "linhas": [
+    "one per zone"
+   ],
+   "estilo": "aws",
+   "aws": "nat"
+  },
+  {
+   "id": "igw",
+   "x": 1040,
+   "y": 300,
+   "w": 170,
+   "h": 130,
+   "titulo": "Internet gateway",
+   "linhas": [
+    "egress only"
+   ],
+   "estilo": "aws",
+   "aws": "igw"
+  },
+  {
+   "id": "net",
+   "x": 1290,
+   "y": 300,
+   "w": 170,
+   "h": 130,
+   "titulo": "Internet",
+   "linhas": [
+    "allowed domains only"
+   ],
+   "estilo": "aws",
+   "aws": "users"
+  },
+  {
+   "id": "log",
+   "x": 540,
+   "y": 510,
+   "w": 170,
+   "h": 130,
+   "titulo": "CloudWatch Logs",
+   "linhas": [
+    "alert and flow logs"
+   ],
+   "estilo": "aws",
+   "aws": "cloudwatch"
+  }
+ ],
+ "setas": [
+  {
+   "de": "app",
+   "para": "tgw",
+   "rotulo": "f",
+   "fluxo": "The app spoke sends everything to the Transit Gateway.",
+   "legenda_seta": false,
+   "xy_de": [
+    165,
+    120
+   ],
+   "xy_para": [
+    375,
+    326
+   ],
+   "via": [
+    [
+     375,
+     120
+    ]
+   ]
+  },
+  {
+   "de": "data",
+   "para": "tgw",
+   "rotulo": "f",
+   "fluxo": "So does the data spoke; spokes have no direct path to each other.",
+   "legenda_seta": false,
+   "xy_de": [
+    165,
+    540
+   ],
+   "xy_para": [
+    375,
+    440
+   ],
+   "via": [
+    [
+     375,
+     540
+    ]
+   ]
+  },
+  {
+   "de": "tgw",
+   "para": "nfw",
+   "rotulo": "f",
+   "fluxo": "All traffic goes to the firewall endpoint of the same zone.",
+   "legenda_seta": false,
+   "reta": true,
+   "xy_de": [
+    415.0,
+    330
+   ],
+   "xy_para": [
+    585.0,
+    330
+   ]
+  },
+  {
+   "de": "nfw",
+   "para": "nat",
+   "rotulo": "f",
+   "fluxo": "Allowed internet traffic leaves through NAT.",
+   "legenda_seta": false,
+   "reta": true,
+   "xy_de": [
+    665.0,
+    330
+   ],
+   "xy_para": [
+    835.0,
+    330
+   ]
+  },
+  {
+   "de": "nat",
+   "para": "igw",
+   "rotulo": "f",
+   "fluxo": "NAT sends it to the internet gateway.",
+   "legenda_seta": false,
+   "reta": true,
+   "xy_de": [
+    915.0,
+    330
+   ],
+   "xy_para": [
+    1085.0,
+    330
+   ]
+  },
+  {
+   "de": "igw",
+   "para": "net",
+   "rotulo": "f",
+   "fluxo": "Only the domains in the allow list are reached.",
+   "legenda_seta": false,
+   "reta": true,
+   "xy_de": [
+    1165.0,
+    330
+   ],
+   "xy_para": [
+    1335.0,
+    330
+   ]
+  },
+  {
+   "de": "nfw",
+   "para": "log",
+   "rotulo": "f",
+   "fluxo": "Dropped and allowed flows are logged.",
+   "legenda_seta": false,
+   "reta": true,
+   "xy_de": [
+    625.0,
+    430
+   ],
+   "xy_para": [
+    625.0,
+    506
+   ]
+  }
+ ]
+}
