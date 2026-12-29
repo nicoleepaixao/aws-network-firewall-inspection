@@ -129,10 +129,25 @@
    "h": 130,
    "titulo": "CloudWatch Logs",
    "linhas": [
-    "alert and flow logs"
+    "firewall alert and flow",
+    "VPC flow logs"
    ],
    "estilo": "aws",
    "aws": "cloudwatch"
+  },
+  {
+   "id": "kms",
+   "x": 790,
+   "y": 510,
+   "w": 170,
+   "h": 130,
+   "titulo": "KMS key",
+   "linhas": [
+    "customer managed",
+    "rotation on"
+   ],
+   "estilo": "aws",
+   "aws": "kms"
   }
  ],
  "setas": [
@@ -246,7 +261,7 @@
    "de": "nfw",
    "para": "log",
    "rotulo": "f",
-   "fluxo": "Dropped and allowed flows are logged.",
+   "fluxo": "Firewall alerts and flows are logged, together with VPC Flow Logs.",
    "legenda_seta": false,
    "reta": true,
    "xy_de": [
@@ -256,6 +271,22 @@
    "xy_para": [
     625.0,
     506
+   ]
+  },
+  {
+   "de": "kms",
+   "para": "log",
+   "rotulo": "f",
+   "fluxo": "One KMS key encrypts the logs, the firewall, its policy and the rule groups.",
+   "legenda_seta": false,
+   "reta": true,
+   "xy_de": [
+    835.0,
+    540
+   ],
+   "xy_para": [
+    665.0,
+    540
    ]
   }
  ]
