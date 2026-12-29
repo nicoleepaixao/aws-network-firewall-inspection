@@ -53,6 +53,38 @@ resource "aws_networkfirewall_rule_group" "east_west" {
   }
 }
 
+# The default action alone lets some non-web connections through (seen on TCP 22 and 53),
+# so everything that is not web traffic is dropped by an explicit rule.
+resource "aws_networkfirewall_rule_group" "egress" {
+  name     = "${var.name}-egress-ports"
+  type     = "STATEFUL"
+  capacity = 100
+
+  rule_group {
+    rule_variables {
+      ip_sets {
+        key = "HOME_NET"
+        ip_set {
+          definition = local.spoke_cidrs
+        }
+      }
+    }
+    rules_source {
+      rules_string = <<-RULES
+        drop tcp $HOME_NET any -> !$HOME_NET ![80,443] (msg:"Non-web TCP egress"; flow:to_server; sid:1000002; rev:1;)
+        drop tcp $HOME_NET any -> !$HOME_NET 443 (msg:"Not TLS on 443"; flow:to_server; app-layer-protocol:!tls; sid:1000005; rev:1;)
+        drop tcp !$HOME_NET 443 -> $HOME_NET any (msg:"Not TLS on 443 reply"; flow:to_client; app-layer-protocol:!tls; sid:1000006; rev:1;)
+        drop tcp $HOME_NET any -> !$HOME_NET 80 (msg:"Not HTTP on 80"; flow:to_server; app-layer-protocol:!http; sid:1000007; rev:1;)
+        drop udp $HOME_NET any -> !$HOME_NET any (msg:"UDP egress"; sid:1000003; rev:1;)
+        drop icmp $HOME_NET any -> !$HOME_NET any (msg:"ICMP egress"; sid:1000004; rev:1;)
+      RULES
+    }
+    stateful_rule_options {
+      rule_order = "STRICT_ORDER"
+    }
+  }
+}
+
 resource "aws_networkfirewall_firewall_policy" "this" {
   name = var.name
 
@@ -72,6 +104,10 @@ resource "aws_networkfirewall_firewall_policy" "this" {
     stateful_rule_group_reference {
       priority     = 20
       resource_arn = aws_networkfirewall_rule_group.east_west.arn
+    }
+    stateful_rule_group_reference {
+      priority     = 30
+      resource_arn = aws_networkfirewall_rule_group.egress.arn
     }
   }
 }

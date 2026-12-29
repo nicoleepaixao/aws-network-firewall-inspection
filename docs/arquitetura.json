@@ -1,6 +1,6 @@
 {
  "titulo": "Centralized inspection with AWS Network Firewall",
- "subtitulo": "Spoke VPCs reach the internet and each other only through the firewall. Terraform, not applied yet.",
+ "subtitulo": "Spoke VPCs reach the internet and each other only through the firewall. Terraform, tested on AWS.",
  "idioma": "en",
  "largura": 1500,
  "altura": 670,

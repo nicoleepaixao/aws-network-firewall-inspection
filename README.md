@@ -2,7 +2,7 @@
 
 Terraform module that sends the traffic of several VPCs through one inspection VPC, with AWS Network Firewall, a Transit Gateway and a default-deny policy.
 
-**Status:** validated with `terraform validate`. It has **not** been applied to an AWS account yet.
+**Status:** applied to a test account in `us-east-1` in December 2026, the ten checks below passed, and everything was destroyed afterwards.
 
 ![Centralized inspection architecture](docs/arquitetura.svg)
 
@@ -20,6 +20,8 @@ Each Availability Zone uses its own firewall endpoint and NAT gateway. Appliance
 
 - Strict rule order; connections that match no rule are dropped and logged.
 - HTTP and TLS only to the domains in `allowed_domains`.
+- Outbound TCP other than 80 and 443, all outbound UDP and ICMP are dropped.
+- On port 443 only TLS is accepted, and on port 80 only HTTP.
 - Between spokes, only TCP 443.
 - Alert and flow logs in CloudWatch Logs.
 
@@ -54,17 +56,36 @@ terraform apply    # creates billable resources
 terraform destroy  # remove them when you finish
 ```
 
-## Test after apply
+## Test
 
-Run from an instance in a spoke, connected with SSM Session Manager (the example does not create instances).
+Create the two optional test instances, run the script (it needs `jq` and credentials for the same account), then remove everything.
 
-| Test | Expected |
+```bash
+terraform -chdir=examples/two-spokes apply -var create_test_instances=true
+./scripts/test.sh
+terraform -chdir=examples/two-spokes destroy -var create_test_instances=true
+```
+
+The script sends commands to the `app` instance with SSM, which reaches AWS through the firewall, so `.amazonaws.com` must be in the allow list.
+
+| Check, from the app spoke | Result |
 |---|---|
-| `curl -sS -m 10 https://api.github.com` | answers |
-| `curl -sS -m 10 https://example.com` | times out, with an alert in the log |
-| `nc -vz -w 5 <ip in the other spoke> 22` | times out |
+| HTTPS to an allowed domain | allowed |
+| HTTP to an allowed domain | allowed |
+| Internet traffic leaves with a NAT gateway address | yes |
+| HTTPS to a domain not in the list | blocked |
+| HTTP to a domain not in the list | blocked |
+| DNS over TCP to a public resolver | blocked |
+| SSH to the internet | blocked |
+| SSH over port 443 | blocked |
+| TCP 443 to the other spoke | allowed |
+| TCP 22 to the other spoke | blocked |
 
-SSM itself needs `.amazonaws.com` in the allow list.
+## What testing found
+
+- **The default action was not enough.** With only `aws:drop_established`, an SSH server on the internet still answered. Explicit drop rules fixed it.
+- **A port is not a protocol.** SSH over port 443 worked until non-TLS traffic on 443 was dropped.
+- **Mind `$EXTERNAL_NET` in a rule group that overrides `HOME_NET`.** A new rule also blocked traffic between spokes; using `!$HOME_NET` fixed it.
 
 ## Cost
 
