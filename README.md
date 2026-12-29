@@ -2,7 +2,7 @@
 
 Terraform module that sends the traffic of several VPCs through one inspection VPC, with AWS Network Firewall, a Transit Gateway and a default-deny policy.
 
-**Status:** applied to a test account in `us-east-1` in December 2026, the ten checks below passed, and everything was destroyed afterwards.
+**Status:** applied to a test account in `us-east-1` in December 2026, the twelve checks below passed, and everything was destroyed afterwards.
 
 ![Centralized inspection architecture](docs/arquitetura.svg)
 
@@ -24,6 +24,14 @@ Each Availability Zone uses its own firewall endpoint and NAT gateway. Appliance
 - On port 443 only TLS is accepted, and on port 80 only HTTP.
 - Between spokes, only TCP 443.
 - Alert and flow logs in CloudWatch Logs.
+
+## Security defaults
+
+- A customer managed KMS key, with rotation, encrypts the firewall, its policy, the rule groups and the log groups.
+- VPC Flow Logs on the inspection VPC (the example also turns them on for the spokes).
+- Logs are kept for 365 days.
+- Delete protection is on by default. The example turns it off so that `terraform destroy` works.
+- CI runs Checkov and fails on new findings. The two exceptions are justified in the code.
 
 ## Use it
 
@@ -76,9 +84,11 @@ The script sends commands to the `app` instance with SSM, which reaches AWS thro
 | HTTPS to a domain not in the list | blocked |
 | HTTP to a domain not in the list | blocked |
 | DNS over TCP to a public resolver | blocked |
+| DNS over UDP to a public resolver | blocked |
+| Ping to the internet | blocked |
 | SSH to the internet | blocked |
 | SSH over port 443 | blocked |
-| TCP 443 to the other spoke | allowed |
+| TCP 443 to the other spoke, in another zone | allowed |
 | TCP 22 to the other spoke | blocked |
 
 ## What testing found
@@ -96,3 +106,4 @@ Network Firewall endpoints, NAT gateways and Transit Gateway attachments are bil
 - DNS queries to the VPC resolver do not cross the firewall. Use Route 53 Resolver DNS Firewall for that.
 - TLS is filtered by the server name (SNI). Payloads are not decrypted.
 - One region. The inspection VPC CIDR must be a `/16`.
+- The loss of an Availability Zone was not tested.

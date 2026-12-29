@@ -30,10 +30,10 @@ variable "allowed_domains" {
 
 variable "log_retention_days" {
   type    = number
-  default = 30
+  default = 365
 }
 
 variable "delete_protection" {
   type    = bool
-  default = false
+  default = true
 }

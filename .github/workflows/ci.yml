@@ -17,4 +17,4 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform -chdir=examples/two-spokes init -backend=false
       - run: terraform -chdir=examples/two-spokes validate
-      - run: pipx run checkov -d . --framework terraform --quiet --soft-fail
+      - run: pipx run checkov -d . --framework terraform --quiet

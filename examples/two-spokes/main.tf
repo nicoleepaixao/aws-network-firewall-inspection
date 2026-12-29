@@ -52,6 +52,9 @@ module "inspection" {
   availability_zones = local.azs
   allowed_domains    = [".amazonaws.com", ".github.com"]
 
+  # Demo only: lets "terraform destroy" remove everything.
+  delete_protection = false
+
   spokes = {
     for k, cidr in local.spokes : k => {
       vpc_id     = aws_vpc.spoke[k].id
@@ -59,6 +62,14 @@ module "inspection" {
       subnet_ids = [for key, s in local.subnets : aws_subnet.spoke[key].id if s.spoke == k]
     }
   }
+}
+
+resource "aws_flow_log" "spoke" {
+  for_each        = local.spokes
+  vpc_id          = aws_vpc.spoke[each.key].id
+  traffic_type    = "ALL"
+  log_destination = module.inspection.flow_logs.log_group_arn
+  iam_role_arn    = module.inspection.flow_logs.role_arn
 }
 
 # Each spoke sends everything to the transit gateway.

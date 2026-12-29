@@ -1,6 +1,11 @@
 # Default deny: what is not allowed below is dropped and logged.
 
 resource "aws_networkfirewall_rule_group" "domains" {
+  encryption_configuration {
+    type   = "CUSTOMER_KMS"
+    key_id = aws_kms_key.this.arn
+  }
+
   name     = "${var.name}-allowed-domains"
   type     = "STATEFUL"
   capacity = 100
@@ -29,6 +34,11 @@ resource "aws_networkfirewall_rule_group" "domains" {
 }
 
 resource "aws_networkfirewall_rule_group" "east_west" {
+  encryption_configuration {
+    type   = "CUSTOMER_KMS"
+    key_id = aws_kms_key.this.arn
+  }
+
   name     = "${var.name}-east-west"
   type     = "STATEFUL"
   capacity = 100
@@ -56,6 +66,11 @@ resource "aws_networkfirewall_rule_group" "east_west" {
 # The default action alone lets some non-web connections through (seen on TCP 22 and 53),
 # so everything that is not web traffic is dropped by an explicit rule.
 resource "aws_networkfirewall_rule_group" "egress" {
+  encryption_configuration {
+    type   = "CUSTOMER_KMS"
+    key_id = aws_kms_key.this.arn
+  }
+
   name     = "${var.name}-egress-ports"
   type     = "STATEFUL"
   capacity = 100
@@ -86,6 +101,11 @@ resource "aws_networkfirewall_rule_group" "egress" {
 }
 
 resource "aws_networkfirewall_firewall_policy" "this" {
+  encryption_configuration {
+    type   = "CUSTOMER_KMS"
+    key_id = aws_kms_key.this.arn
+  }
+
   name = var.name
 
   firewall_policy {
@@ -113,6 +133,12 @@ resource "aws_networkfirewall_firewall_policy" "this" {
 }
 
 resource "aws_networkfirewall_firewall" "this" {
+  #checkov:skip=CKV_AWS_344:Protection is on by default; the example turns it off so that destroy works
+  encryption_configuration {
+    type   = "CUSTOMER_KMS"
+    key_id = aws_kms_key.this.arn
+  }
+
   name                = var.name
   firewall_policy_arn = aws_networkfirewall_firewall_policy.this.arn
   vpc_id              = aws_vpc.this.id
@@ -130,6 +156,7 @@ resource "aws_cloudwatch_log_group" "firewall" {
   for_each          = toset(["alert", "flow"])
   name              = "/aws/network-firewall/${var.name}/${each.key}"
   retention_in_days = var.log_retention_days
+  kms_key_id        = aws_kms_key.this.arn
 }
 
 resource "aws_networkfirewall_logging_configuration" "this" {

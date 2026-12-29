@@ -36,6 +36,7 @@ resource "aws_iam_instance_profile" "test" {
 }
 
 resource "aws_security_group" "test" {
+  #checkov:skip=CKV_AWS_382:Outbound is open on purpose, so that the firewall is what blocks it
   for_each    = local.test_spokes
   name        = "${local.name}-test-${each.key}"
   description = "Test instance: traffic between spokes and outbound"
@@ -66,10 +67,13 @@ resource "aws_security_group" "test" {
 }
 
 resource "aws_instance" "test" {
-  for_each               = local.test_spokes
-  ami                    = data.aws_ssm_parameter.al2023.value
-  instance_type          = "t3.micro"
-  subnet_id              = aws_subnet.spoke["${each.key}-0"].id
+  for_each      = local.test_spokes
+  ami           = data.aws_ssm_parameter.al2023.value
+  instance_type = "t3.micro"
+  # The data instance sits in the second zone, so spoke to spoke traffic crosses zones.
+  subnet_id              = aws_subnet.spoke["${each.key}-${each.key == "data" ? 1 : 0}"].id
+  monitoring             = true
+  ebs_optimized          = true
   vpc_security_group_ids = [aws_security_group.test[each.key].id]
   iam_instance_profile   = aws_iam_instance_profile.test[0].name
 
