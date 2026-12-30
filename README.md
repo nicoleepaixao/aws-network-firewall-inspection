@@ -4,9 +4,11 @@ Terraform module that sends the traffic of several VPCs through one inspection V
 
 **Status:** applied to a test account in `us-east-1` in December 2026, the twelve checks below passed, and everything was destroyed afterwards.
 
-![Centralized inspection architecture](docs/arquitetura.svg)
+![Centralized inspection architecture](docs/architecture-overview.png)
 
-**[Implementation guide (PDF)](docs/implementation-guide.pdf):** network design, routing, every firewall rule, security, tests and operations.
+**[Architecture diagrams (PDF)](docs/architecture-diagrams.pdf):** overview, routing hop by hop, how a packet is judged and logging.
+
+**[Implementation guide (PDF)](docs/implementation-guide.pdf):** inspection and egress fundamentals, real-world cases, network design, routing, every firewall rule, security, tests and operations.
 
 ## How traffic flows
 

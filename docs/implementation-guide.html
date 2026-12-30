@@ -1,96 +1,73 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Centralized inspection with AWS Network Firewall: implementation guide</title>
-<style>
-  @page { size: A4; margin: 18mm 16mm 18mm; @bottom-right { content: counter(page); font: 8.5pt Inter, Arial, sans-serif; color: #6b7280; } @bottom-left { content: "Centralized inspection with AWS Network Firewall"; font: 8.5pt Inter, Arial, sans-serif; color: #6b7280; } }
-  @page cover { margin: 0; @bottom-right { content: none; } @bottom-left { content: none; } }
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Centralized Network Inspection: Implementation Guide</title><style>
+  @page { size: letter; margin: 20mm 17mm 20mm;
+    @top-left { content: "Centralized Network Inspection"; font: 7.5pt 'Open Sans'; color: #16191f; border-bottom: 1.4px solid #000; vertical-align: bottom; padding-bottom: 1.5mm; margin-bottom: 4mm; width: 50%; }
+    @top-right { content: "Implementation Guide"; font: 7.5pt 'Open Sans'; color: #16191f; border-bottom: 1.4px solid #000; vertical-align: bottom; padding-bottom: 1.5mm; margin-bottom: 4mm; width: 50%; }
+    @bottom-left { content: ""; border-top: 1.4px solid #000; margin-top: 4mm; width: 50%; }
+    @bottom-right { content: "Version 2026-12-30   " counter(page); font: 7.5pt 'Open Sans'; color: #16191f; border-top: 1.4px solid #000; vertical-align: top; padding-top: 1.5mm; margin-top: 4mm; width: 50%; } }
+  @page cover { margin: 0; @top-left { content: none; border: 0; } @top-right { content: none; border: 0; } @bottom-left { content: none; border: 0; } @bottom-right { content: none; border: 0; } }
+  @page wide { size: letter landscape; margin: 12mm; }
   * { box-sizing: border-box; }
-  body { font: 10pt/1.55 Inter, "Segoe UI", Arial, sans-serif; color: #1f2937; margin: 0; }
-  .cover { page: cover; height: 297mm; background: #161e2d; color: #fff; padding: 40mm 22mm; display: flex; flex-direction: column; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .cover .kicker { letter-spacing: 3px; font-size: 9pt; color: #ff9900; text-transform: uppercase; }
-  .cover h1 { font-size: 34pt; line-height: 1.15; margin: 10mm 0 8mm; color: #fff; border: 0; }
-  .cover p { font-size: 12.5pt; color: #cbd5e1; max-width: 140mm; }
-  .cover .meta { margin-top: auto; font-size: 10pt; color: #cbd5e1; border-top: 1px solid #374151; padding-top: 6mm; }
-  h1 { font-size: 17pt; color: #111827; border-bottom: 2.5px solid #ff9900; padding-bottom: 2mm; margin: 0 0 5mm; }
-  h2 { font-size: 12pt; color: #111827; margin: 6mm 0 2mm; }
-  h1, h2 { break-after: avoid; }
+  body { font: 10pt/1.6 'Open Sans', sans-serif; color: #16191f; margin: 0; }
+  p { margin: 0 0 3.2mm; orphans: 3; widows: 3; }
+  h1 { font-size: 18pt; line-height: 1.3; margin: 0 0 4mm; break-after: avoid; }
+  h2 { font-size: 13pt; margin: 7mm 0 3mm; break-after: avoid; }
+  a { color: #0972d3; text-decoration: underline; text-underline-offset: 2px; }
   section { break-before: page; }
-  section.flow { break-before: auto; margin-top: 10mm; }
-  table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 9pt; }
-  th { text-align: left; background: #f3f4f6; border-bottom: 1.5px solid #9ca3af; padding: 2mm 2.5mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  td { padding: 1.8mm 2.5mm; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 3mm 0 5mm; font-size: 8.8pt; line-height: 1.45; border: 1px solid #b6bec9; border-radius: 6px; overflow: hidden; }
+  th { text-align: left; background: #fafafa; font-weight: 700; border-bottom: 1px solid #b6bec9; padding: 2mm 3mm; }
+  td { padding: 1.8mm 3mm; border-bottom: 1px solid #e3e7ec; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
   tr { break-inside: avoid; }
-  code { font: 8.6pt "JetBrains Mono", Consolas, monospace; background: #f3f4f6; padding: 0 1mm; border-radius: 2px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  pre { background: #f8fafc; border: 1px solid #e5e7eb; border-left: 3px solid #ff9900; padding: 3mm 4mm; font: 8.4pt/1.5 "JetBrains Mono", Consolas, monospace; white-space: pre-wrap; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  pre code { background: none; padding: 0; }
-  .note { background: #fff7ed; border-left: 3px solid #ff9900; padding: 3mm 4mm; margin: 4mm 0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  img.diagram { width: 100%; }
-  ol.toc { columns: 1; font-size: 11pt; line-height: 2.1; }
-  .cover { position: relative; }
-  .cover-logo { position: absolute; top: 18mm; right: 22mm; width: 24mm; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  h1 .logo { float: right; width: 12mm; height: auto; margin-top: 3mm; }
-  ol.toc { line-height: 1.9; }
-  @page wide { size: A4 landscape; margin: 12mm; }
-  .wide { page: wide; break-before: page; break-after: page; }
-  .wide img { width: 100%; max-height: 172mm; object-fit: contain; }
-  .compact { font-size: 9.2pt; line-height: 1.42; }
-  .compact table { font-size: 8.4pt; margin: 2mm 0 2.5mm; }
+  code, pre { font-family: 'Fira Code', 'DejaVu Sans Mono', monospace; font-variant-ligatures: none; }
+  code { font-size: 8.6pt; }
+  pre { font-size: 8pt; line-height: 1.55; background: #fafafa; border: 1px solid #e3e7ec; border-radius: 6px; padding: 3.5mm 4mm; white-space: pre-wrap; break-inside: avoid; }
+  th, pre, .note { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .note { border: 1px solid #0972d3; border-left-width: 4px; background: #f1f8fd; border-radius: 6px; padding: 3mm 4mm; margin: 4mm 0; break-inside: avoid; }
+  .lead { margin: 0 0 4mm; }
+  .compact { font-size: 9pt; line-height: 1.45; }
+  .compact table { font-size: 8.2pt; margin: 2mm 0 3mm; }
   .compact td, .compact th { padding-top: 1.1mm; padding-bottom: 1.1mm; }
-  .compact h2 { margin: 3.5mm 0 1.5mm; }
-  .compact pre { font-size: 7.8pt; padding: 2mm 4mm; }
-</style>
-</head>
-<body>
-
-<div class="cover">
-  <div class="kicker">Implementation guide</div>
-  <h1>Centralized network inspection with AWS Network Firewall</h1>
-  <p>Terraform implementation that forces the traffic of several VPCs through one inspection VPC, with a default-deny policy, encrypted logging and tests executed on AWS.</p>
-  <div class="meta">Nicole Paixão · December 2026<br>github.com/nicoleepaixao/aws-network-firewall-inspection · MIT License</div><img class="cover-logo" src="aws-logo.png" alt="AWS">
-</div>
-
-<h1>Contents</h1>
-<ol class="toc">
-  <li>How to read this guide</li>
-  <li>Concepts from zero</li>
-  <li>Overview and design goals</li>
-  <li>Architecture</li>
-  <li>Following a packet</li>
-  <li>Design decisions</li>
-  <li>Network design and routing</li>
-  <li>Resources</li>
-  <li>Firewall policy and rules</li>
-  <li>Security and logging</li>
-  <li>Deployment</li>
-  <li>Code walkthrough</li>
-  <li>Testing and results</li>
-  <li>Operations and troubleshooting</li>
-  <li>Deep dive for specialists</li>
-  <li>Cost, limitations and decommissioning</li>
-  <li>Glossary and references</li>
-</ol>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">1. How to read this guide</h1>
+  .compact h2 { margin: 4mm 0 2mm; }
+  .wide { page: wide; break-before: page; break-after: page; }
+  .wide img { width: 100%; max-height: 180mm; object-fit: contain; }
+  .kpis { display: flex; gap: 4mm; margin: 5mm 0; }
+  .kpi { flex: 1; border: 1px solid #b6bec9; border-radius: 6px; padding: 3mm 4mm; }
+  .kpi b { display: block; font-size: 18pt; }
+  .gate { break-inside: avoid; margin: 0 0 4mm; }
+  .gate h2 { display: flex; align-items: center; gap: 3mm; margin: 0 0 2mm; font-size: 11.5pt; }
+  .gate h2 img { width: 6mm; height: 6mm; }
+  .gate table { margin: 0; font-size: 8.4pt; }
+  .gate td { padding-top: 1.2mm; padding-bottom: 1.2mm; }
+  .gate td:first-child { width: 30mm; font-weight: 700; }
+  .cover { page: cover; height: 279mm; position: relative; padding: 24mm 18mm; break-after: page; }
+  .cover .mark { width: 15mm; }
+  .cover .kind { color: #e8740c; font-size: 15pt; margin-top: 8mm; }
+  .cover .title { font-size: 30pt; font-weight: 700; line-height: 1.2; }
+  .cover .sub { font-size: 12pt; color: #414750; max-width: 140mm; margin-top: 4mm; }
+  .cover .art { position: absolute; left: 0; bottom: 52mm; width: 100%; }
+  .cover .ver { position: absolute; left: 18mm; bottom: 24mm; font-weight: 700; }
+  .cover .ver span { display: block; font-weight: 400; font-size: 8.5pt; margin-top: 3mm; }
+  .toc { font-size: 9.2pt; }
+  .toc a { display: flex; align-items: baseline; color: #16191f; text-decoration: none; line-height: 1.75; }
+  .toc a i { flex: 1; border-bottom: 1.5px dotted #6b7280; margin: 0 1.5mm; }
+  .toc .part { font-weight: 700; margin-top: 2.5mm; }
+  .toc .ch a { padding-left: 4mm; }
+  .toc .sub2 a { padding-left: 9mm; color: #414750; }
+</style><style>.diagram img, section img { max-width: 100%; } .toc a { line-height: 1.62; } .compact { font-size: 9pt; line-height: 1.42; } .compact p { margin: 0 0 2mm; } .compact h2 { margin: 3.5mm 0 1.5mm; } .compact td, .compact th { padding-top: 1mm; padding-bottom: 1mm; }</style></head><body><div class="cover"><img class="mark" src="icons/nfw.svg" alt=""><div class="kind">Implementation Guide</div><div class="title">Centralized Network Inspection</div><div class="sub">Several VPCs, one way out: AWS Network Firewall, Transit Gateway and a default-deny policy, built with Terraform.</div><div class="ver">Version 2026-12-30<span>Copyright © 2026 Nicole Paixão. Released under the MIT License.</span></div></div><section><h1>Centralized Network Inspection: Implementation Guide</h1><p>Copyright © 2026 Nicole Paixão.</p><p>The source code and this guide are released under the MIT License, available in the repository <a href='https://github.com/nicoleepaixao/aws-network-firewall-inspection'>github.com/nicoleepaixao/aws-network-firewall-inspection</a>.</p><p>AWS and service names belong to their owners and are used only to identify them. This project is not affiliated with or endorsed by Amazon Web Services.</p><p>The guide describes a demonstration project. The resources it creates are billed while they exist. Review the design against your own requirements before relying on it.</p></section><section class='toc'><h1>Table of Contents</h1><div class='part'>Understand</div><div class='ch'><a href='#how-to-read-this-guide'><span>How to read this guide</span><i></i><span>5</span></a></div><div class='sub2'><a href='#how-to-read-this-guide-the-idea-in-one-paragraph'><span>The idea in one paragraph</span><i></i><span>5</span></a></div><div class='sub2'><a href='#how-to-read-this-guide-the-problem-it-solves'><span>The problem it solves</span><i></i><span>5</span></a></div><div class='ch'><a href='#what-is-network-inspection'><span>What is network inspection</span><i></i><span>6</span></a></div><div class='sub2'><a href='#what-is-network-inspection-which-aws-control-does-what'><span>Which AWS control does what</span><i></i><span>6</span></a></div><div class='ch'><a href='#concepts-from-zero'><span>Concepts from zero</span><i></i><span>7</span></a></div><div class='sub2'><a href='#concepts-from-zero-network-building-blocks'><span>Network building blocks</span><i></i><span>7</span></a></div><div class='sub2'><a href='#concepts-from-zero-security-building-blocks'><span>Security building blocks</span><i></i><span>7</span></a></div><div class='ch'><a href='#real-world-cases'><span>Real-world cases</span><i></i><span>9</span></a></div><div class='sub2'><a href='#real-world-cases-log4shell-2021-a-log-line-that-calls-home'><span>Log4Shell, 2021: a log line that calls home</span><i></i><span>9</span></a></div><div class='sub2'><a href='#real-world-cases-codecov-2021-secrets-sent-to-a-stranger'><span>Codecov, 2021: secrets sent to a stranger</span><i></i><span>9</span></a></div><div class='ch'><a href='#frameworks-and-good-practice'><span>Frameworks and good practice</span><i></i><span>10</span></a></div><div class='sub2'><a href='#frameworks-and-good-practice-a-path-for-adopting-egress-control'><span>A path for adopting egress control</span><i></i><span>10</span></a></div><div class='ch'><a href='#overview-and-design-goals'><span>Overview and design goals</span><i></i><span>11</span></a></div><div class='sub2'><a href='#overview-and-design-goals-repository-layout'><span>Repository layout</span><i></i><span>11</span></a></div><div class='ch'><a href='#architecture'><span>Architecture</span><i></i><span>12</span></a></div><div class='sub2'><a href='#architecture-traffic-paths'><span>Traffic paths</span><i></i><span>12</span></a></div><div class='sub2'><a href='#architecture-each-component-and-why-it-is-there'><span>Each component and why it is there</span><i></i><span>12</span></a></div><div class='ch'><a href='#following-a-packet'><span>Following a packet</span><i></i><span>17</span></a></div><div class='sub2'><a href='#following-a-packet-case-a-an-allowed-request-to-the-internet'><span>Case A: an allowed request to the internet</span><i></i><span>17</span></a></div><div class='sub2'><a href='#following-a-packet-case-b-a-blocked-request'><span>Case B: a blocked request</span><i></i><span>17</span></a></div><div class='sub2'><a href='#following-a-packet-case-c-one-spoke-calls-another'><span>Case C: one spoke calls another</span><i></i><span>17</span></a></div><div class='sub2'><a href='#following-a-packet-why-the-return-path-matters'><span>Why the return path matters</span><i></i><span>17</span></a></div><div class='part'>Design</div><div class='ch'><a href='#design-decisions'><span>Design decisions</span><i></i><span>18</span></a></div><div class='sub2'><a href='#design-decisions-why-a-network-firewall-and-not-only-security-groups'><span>Why a network firewall and not only security groups</span><i></i><span>18</span></a></div><div class='sub2'><a href='#design-decisions-centralized-or-distributed'><span>Centralized or distributed</span><i></i><span>18</span></a></div><div class='sub2'><a href='#design-decisions-other-choices'><span>Other choices</span><i></i><span>18</span></a></div><div class='ch'><a href='#network-design-and-routing'><span>Network design and routing</span><i></i><span>19</span></a></div><div class='sub2'><a href='#network-design-and-routing-address-plan-example-two-zones'><span>Address plan (example, two zones)</span><i></i><span>19</span></a></div><div class='sub2'><a href='#network-design-and-routing-vpc-route-tables'><span>VPC route tables</span><i></i><span>19</span></a></div><div class='sub2'><a href='#network-design-and-routing-transit-gateway-route-tables'><span>Transit Gateway route tables</span><i></i><span>19</span></a></div><div class='sub2'><a href='#network-design-and-routing-how-to-read-these-tables'><span>How to read these tables</span><i></i><span>19</span></a></div><div class='ch'><a href='#resources'><span>Resources</span><i></i><span>21</span></a></div><div class='sub2'><a href='#resources-module-inputs'><span>Module inputs</span><i></i><span>21</span></a></div><div class='sub2'><a href='#resources-module-outputs'><span>Module outputs</span><i></i><span>21</span></a></div><div class='ch'><a href='#firewall-policy-and-rules'><span>Firewall policy and rules</span><i></i><span>22</span></a></div><div class='sub2'><a href='#firewall-policy-and-rules-anatomy-of-a-rule'><span>Anatomy of a rule</span><i></i><span>22</span></a></div><div class='sub2'><a href='#firewall-policy-and-rules-east-west-rule'><span>East-west rule</span><i></i><span>23</span></a></div><div class='sub2'><a href='#firewall-policy-and-rules-egress-drop-rules'><span>Egress drop rules</span><i></i><span>23</span></a></div><div class='sub2'><a href='#firewall-policy-and-rules-the-allow-list'><span>The allow list</span><i></i><span>23</span></a></div><div class='sub2'><a href='#firewall-policy-and-rules-why-both-a-default-action-and-drop-rules'><span>Why both a default action and drop rules</span><i></i><span>23</span></a></div><div class='ch'><a href='#security-and-logging'><span>Security and logging</span><i></i><span>24</span></a></div><div class='sub2'><a href='#security-and-logging-encryption'><span>Encryption</span><i></i><span>24</span></a></div><div class='sub2'><a href='#security-and-logging-logs'><span>Logs</span><i></i><span>24</span></a></div><div class='sub2'><a href='#security-and-logging-static-analysis'><span>Static analysis</span><i></i><span>24</span></a></div><div class='sub2'><a href='#security-and-logging-which-log-answers-which-question'><span>Which log answers which question</span><i></i><span>24</span></a></div><div class='part'>Operate</div><div class='ch'><a href='#deployment'><span>Deployment</span><i></i><span>25</span></a></div><div class='sub2'><a href='#deployment-requirements'><span>Requirements</span><i></i><span>25</span></a></div><div class='sub2'><a href='#deployment-run-the-example'><span>Run the example</span><i></i><span>25</span></a></div><div class='sub2'><a href='#deployment-use-the-module'><span>Use the module</span><i></i><span>25</span></a></div><div class='sub2'><a href='#deployment-adopting-it-on-existing-vpcs'><span>Adopting it on existing VPCs</span><i></i><span>25</span></a></div><div class='ch'><a href='#testing-and-results'><span>Testing and results</span><i></i><span>26</span></a></div><div class='sub2'><a href='#testing-and-results-what-each-check-really-does'><span>What each check really does</span><i></i><span>26</span></a></div><div class='sub2'><a href='#testing-and-results-what-testing-changed-in-the-design'><span>What testing changed in the design</span><i></i><span>27</span></a></div><div class='ch'><a href='#operations-and-troubleshooting'><span>Operations and troubleshooting</span><i></i><span>28</span></a></div><div class='sub2'><a href='#operations-and-troubleshooting-allow-a-new-domain'><span>Allow a new domain</span><i></i><span>28</span></a></div><div class='sub2'><a href='#operations-and-troubleshooting-find-what-is-being-blocked'><span>Find what is being blocked</span><i></i><span>28</span></a></div><div class='sub2'><a href='#operations-and-troubleshooting-common-symptoms'><span>Common symptoms</span><i></i><span>28</span></a></div><div class='sub2'><a href='#operations-and-troubleshooting-a-method-for-a-failing-connection'><span>A method for a failing connection</span><i></i><span>28</span></a></div><div class='part'>Reference</div><div class='ch'><a href='#code-walkthrough'><span>Code walkthrough</span><i></i><span>29</span></a></div><div class='sub2'><a href='#code-walkthrough-how-terraform-works-here'><span>How Terraform works here</span><i></i><span>29</span></a></div><div class='sub2'><a href='#code-walkthrough-file-by-file'><span>File by file</span><i></i><span>29</span></a></div><div class='sub2'><a href='#code-walkthrough-a-detail-worth-understanding-finding-the-endpoints'><span>A detail worth understanding: finding the endpoints</span><i></i><span>29</span></a></div><div class='sub2'><a href='#code-walkthrough-two-ideas-used-throughout-the-module'><span>Two ideas used throughout the module</span><i></i><span>30</span></a></div><div class='ch'><a href='#deep-dive-for-specialists'><span>Deep dive for specialists</span><i></i><span>31</span></a></div><div class='sub2'><a href='#deep-dive-for-specialists-symmetry'><span>Symmetry</span><i></i><span>31</span></a></div><div class='sub2'><a href='#deep-dive-for-specialists-evaluation-order'><span>Evaluation order</span><i></i><span>31</span></a></div><div class='sub2'><a href='#deep-dive-for-specialists-home-net-in-a-centralized-deployment'><span>HOME_NET in a centralized deployment</span><i></i><span>31</span></a></div><div class='sub2'><a href='#deep-dive-for-specialists-trust-boundaries'><span>Trust boundaries</span><i></i><span>31</span></a></div><div class='sub2'><a href='#deep-dive-for-specialists-before-production'><span>Before production</span><i></i><span>31</span></a></div><div class='ch'><a href='#cost-limitations-and-decommissioning'><span>Cost, limitations and decommissioning</span><i></i><span>32</span></a></div><div class='sub2'><a href='#cost-limitations-and-decommissioning-what-is-billed'><span>What is billed</span><i></i><span>32</span></a></div><div class='sub2'><a href='#cost-limitations-and-decommissioning-limitations'><span>Limitations</span><i></i><span>32</span></a></div><div class='sub2'><a href='#cost-limitations-and-decommissioning-decommissioning'><span>Decommissioning</span><i></i><span>32</span></a></div><div class='ch'><a href='#glossary-and-references'><span>Glossary and references</span><i></i><span>33</span></a></div><div class='sub2'><a href='#glossary-and-references-official-references'><span>Official references</span><i></i><span>33</span></a></div></section><section><h1 id="how-to-read-this-guide">How to read this guide</h1>
 <table>
   <tr><th>If you are</th><th>Read</th></tr>
   <tr><td>New to cloud networking</td><td>"Concepts from zero" first, then the overview, the architecture and "Following a packet". The glossary at the end explains every term.</td></tr>
   <tr><td>A cloud engineer implementing it</td><td>Network design, resources, rules, deployment, code walkthrough and testing</td></tr>
   <tr><td>An experienced network or security professional</td><td>Design decisions, rules, "Deep dive for specialists" and limitations</td></tr>
 </table>
-<h2>The idea in one paragraph</h2>
+<h2 id="how-to-read-this-guide-the-idea-in-one-paragraph">The idea in one paragraph</h2>
 <p>Picture a company building with several floors. Instead of every floor having its own door to the street, all of them use <b>one reception desk</b>. The person at the desk has a list of allowed destinations. Whoever is going somewhere on the list passes; everyone else is stopped, and the attempt is written in a book. In this project the floors are VPCs, the corridor that leads to the desk is the Transit Gateway, the person at the desk is AWS Network Firewall, and the book is CloudWatch Logs.</p>
-<h2>The problem it solves</h2>
+<h2 id="how-to-read-this-guide-the-problem-it-solves">The problem it solves</h2>
 <p>A server that can open any connection to the internet can also send data to anywhere. If an attacker or a malicious library gets into it, nothing stops the data from leaving. Security groups control ports and addresses, but not <b>domain names</b>, and configuring each VPC separately is hard to audit. One inspection point with a short allow list fixes both.</p>
-</section>
-
-<section class="compact">
-<h1><img class="logo" src="aws-logo.png" alt="AWS">2. Concepts from zero</h1>
+</section><section class="compact"><h1 id="what-is-network-inspection">What is network inspection</h1><p>A network lets things talk. Security is deciding which conversations should happen at all. Most teams are careful about what can come <b>in</b> and much less about what can go <b>out</b>, yet almost every attack needs to leave at some point: to fetch the next piece of a malicious program, to receive instructions or to take data away.</p><p><b>Network inspection</b> means that traffic passes through a point that reads it and decides. <b>Egress filtering</b> applies that to what leaves: instead of allowing everything and blocking known bad places, it blocks everything and allows the few destinations the application really needs.</p><p><b>Centralized</b> inspection puts that point in one place for many networks. Ten VPCs do not need ten sets of rules: they send their traffic to one, which is where the rules, the logs and the responsibility live.</p><h2 id="what-is-network-inspection-which-aws-control-does-what">Which AWS control does what</h2><p>They complement each other. A security group cannot say &quot;only github.com&quot;, and a network firewall is not the right tool to say which instance may reach a database.</p><table><tr><th>Control</th><th>Works on</th><th>Good for</th><th>Not for</th></tr><tr><td>Security group</td><td>one network interface, stateful</td><td>who may talk to this resource</td><td>domain names</td></tr><tr><td>Network ACL</td><td>one subnet, stateless</td><td>broad blocks by address and port</td><td>following conversations</td></tr><tr><td>Network Firewall</td><td>routed traffic, stateful</td><td>domains, protocols and central policy</td><td>DNS queries to the VPC resolver</td></tr><tr><td>Route 53 Resolver DNS Firewall</td><td>DNS queries</td><td>blocking names at resolution</td><td>connections made straight to an address</td></tr><tr><td>AWS WAF</td><td>HTTP requests to your application</td><td>attacks against a public site or API</td><td>outgoing traffic</td></tr></table></section><section><h1 id="concepts-from-zero">Concepts from zero</h1>
 <p>Nothing in this project requires prior knowledge beyond what is written here. Read the two tables once, without trying to memorise them, and come back when a word appears later. The key idea to keep is that a network has two separate questions: <b>can the packet get there</b> (routing) and <b>is it allowed to</b> (filtering). Most mistakes come from fixing one while the problem is in the other.</p>
 
-<h2>Network building blocks</h2>
+<h2 id="concepts-from-zero-network-building-blocks">Network building blocks</h2>
 <table>
   <tr><th>Concept</th><th>In plain words</th><th>Technical meaning</th></tr>
   <tr><td>IP address</td><td>The street address of a machine</td><td>Number that identifies an interface, such as <code>10.1.0.173</code></td></tr>
@@ -105,7 +82,7 @@
   <tr><td>NAT gateway</td><td>A mail room that sends letters in its own name</td><td>Lets private addresses start connections using one public address, without receiving new ones</td></tr>
   <tr><td>Transit Gateway</td><td>A central hub that links the networks</td><td>Regional router connecting many VPCs, with its own route tables</td></tr>
 </table>
-<h2>Security building blocks</h2>
+<h2 id="concepts-from-zero-security-building-blocks">Security building blocks</h2>
 <table>
   <tr><th>Concept</th><th>In plain words</th></tr>
   <tr><td>Firewall</td><td>A guard that decides which conversations may happen</td></tr>
@@ -119,10 +96,7 @@
   <tr><td>KMS key</td><td>A key kept by AWS that encrypts your data, with your own rules on who may use it</td></tr>
   <tr><td>Infrastructure as code</td><td>The environment is described in text files. Terraform reads them and creates, changes or removes the resources</td></tr>
 </table>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">3. Overview and design goals</h1>
+</section><section><h1 id="real-world-cases">Real-world cases</h1><p>These incidents are public. They are here because, in each of them, something inside a network had to reach something outside it. A single control rarely prevents an incident, so each story also says what this design would <b>not</b> cover.</p><h2 id="real-world-cases-log4shell-2021-a-log-line-that-calls-home">Log4Shell, 2021: a log line that calls home</h2><p>A flaw in Log4j, a very popular Java logging library, let a piece of text written to a log make the server contact an address chosen by the attacker and load code from it (CVE-2021-44228).</p><p><b>The lesson.</b> A server that can reach any address on the internet turns one flaw into remote control.</p><p><b>In this design.</b> With default deny, a connection to an unknown address or on an unusual port is dropped and recorded. <b>What remains open:</b> DNS queries to the VPC resolver do not cross this firewall, and an attacker who can use an allowed domain is not stopped.</p><p>Source: <a href='https://nvd.nist.gov/vuln/detail/CVE-2021-44228'>NVD</a></p><h2 id="real-world-cases-codecov-2021-secrets-sent-to-a-stranger">Codecov, 2021: secrets sent to a stranger</h2><p>An upload script that many pipelines downloaded and ran was altered to send environment variables, where credentials often live, to a server controlled by someone else.</p><p><b>The lesson.</b> Stolen data still has to leave. Where it may go is a decision the network can enforce.</p><p><b>In this design.</b> An allow list of destinations would refuse a connection to a server that nobody approved, and the alert log would name it. <b>What remains open:</b> it only protects workloads that run behind this firewall, and data sent to an allowed service is not inspected.</p><p>Source: <a href='https://about.codecov.io/security-update/'>Codecov security update</a></p></section><section><h1 id="frameworks-and-good-practice">Frameworks and good practice</h1><p>The references below help to check that nothing important was left out, and to explain the choices to an auditor.</p><table><tr><th>Reference</th><th>What it gives</th></tr><tr><td><a href='https://csrc.nist.gov/pubs/sp/800/41/r1/final'>NIST SP 800-41</a></td><td>guidelines on firewalls and firewall policy</td></tr><tr><td><a href='https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/infrastructure-protection.html'>AWS Well-Architected, infrastructure protection</a></td><td>how AWS recommends layering network controls</td></tr><tr><td><a href='https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html'>AWS Network Firewall guide</a></td><td>the service itself, its limits and options</td></tr><tr><td><a href='https://docs.suricata.io/en/latest/rules/intro.html'>Suricata rules</a></td><td>the language of the custom rules</td></tr></table><h2 id="frameworks-and-good-practice-a-path-for-adopting-egress-control">A path for adopting egress control</h2><p>Turning on default deny in a busy environment on the first day breaks things nobody knew existed. Observe first, then close.</p><table><tr><th>Step</th><th>Do</th><th>Sign that it is working</th></tr><tr><td>1</td><td>route traffic through the firewall and only alert</td><td>you can list every destination in use</td></tr><tr><td>2</td><td>agree on the allow list with each application owner</td><td>each entry has an owner and a reason</td></tr><tr><td>3</td><td>drop in a test environment</td><td>applications work and alerts are understood</td></tr><tr><td>4</td><td>drop in production, one network at a time</td><td>no unexplained timeouts</td></tr><tr><td>5</td><td>review the list periodically</td><td>old entries are removed</td></tr></table></section><section><h1 id="overview-and-design-goals">Overview and design goals</h1><p>This project turns those ideas into Terraform. It builds one inspection VPC, connects two application VPCs to it and proves the behaviour with tests run from inside them.</p>
 <p>By default, a VPC that has a NAT gateway lets any instance inside it open connections to any address on the internet. That is convenient to start with and risky to keep: a compromised dependency, a leaked credential or a mistake in a script can send data anywhere, and nothing records where it went.</p>
 <p>The design removes that freedom from the workload VPCs. They keep their applications and private subnets, but lose the ability to leave on their own. Leaving becomes a service offered by the inspection VPC, with a written list of where it is acceptable to go. Whoever owns security changes the list in one file, the change is reviewed like any other code, and the logs show what was refused.</p>
 
@@ -136,7 +110,7 @@
   <tr><td>Auditability</td><td>Firewall alert and flow logs, VPC Flow Logs, encrypted with a customer managed key</td></tr>
   <tr><td>Reusable</td><td>A Terraform module with a complete two-spoke example</td></tr>
 </table>
-<h2>Repository layout</h2>
+<h2 id="overview-and-design-goals-repository-layout">Repository layout</h2>
 <table>
   <tr><th>Path</th><th>Content</th></tr>
   <tr><td><code>modules/inspection/</code></td><td><code>main.tf</code> (network), <code>firewall.tf</code> (policy and logs), <code>security.tf</code> (KMS and flow logs)</td></tr>
@@ -144,35 +118,29 @@
   <tr><td><code>scripts/test.sh</code></td><td>Behaviour checks, sent to an instance with AWS Systems Manager</td></tr>
   <tr><td><code>.github/workflows/ci.yml</code></td><td><code>fmt</code>, <code>validate</code> and Checkov on every push</td></tr>
 </table>
-</section>
+</section><section><h1 id="architecture">Architecture</h1>
 
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">4. Architecture</h1>
-<p>Read the diagram from left to right for outgoing traffic. The two boxes on the left are ordinary application networks. Everything inside the AWS Cloud frame belongs to the inspection layer. The numbers on the arrows match the legend under the drawing.</p>
 
-<p>The full diagram closes this chapter, on a landscape page.</p>
-<h2>Traffic paths</h2>
+
+<h2 id="architecture-traffic-paths">Traffic paths</h2>
 <table>
   <tr><th>Path</th><th>Hops</th></tr>
   <tr><td>Spoke to internet</td><td>spoke → Transit Gateway → firewall endpoint → NAT gateway → internet gateway</td></tr>
   <tr><td>Return from internet</td><td>internet gateway → NAT gateway → firewall endpoint → Transit Gateway → spoke</td></tr>
   <tr><td>Spoke to spoke</td><td>spoke → Transit Gateway → firewall endpoint → Transit Gateway → spoke</td></tr>
 </table>
-<h2>Each component and why it is there</h2>
+<h2 id="architecture-each-component-and-why-it-is-there">Each component and why it is there</h2>
 <p><b>Spoke VPCs.</b> Where the applications run. They have no door to the internet, so forgetting to filter them is not possible: without the Transit Gateway they simply reach nothing outside.</p>
 <p><b>Transit Gateway.</b> The meeting point. Instead of connecting every VPC to every other one, each VPC connects once, here. Its two route tables enforce the main rule of the design: whatever comes from a spoke goes to inspection first.</p>
 <p><b>Network Firewall.</b> The decision point. It follows each conversation, recognises the protocol, reads the server name and applies the rules in order.</p>
 <p><b>NAT gateways.</b> Once traffic is approved, it still has private addresses, which do not exist on the internet. NAT replaces them with a public address and remembers who asked, so the reply finds its way back.</p>
 <p><b>Internet gateway.</b> The only exit of the whole environment.</p>
 <p><b>CloudWatch Logs and KMS.</b> The memory and the lock: what was allowed or refused is stored, encrypted with a key that belongs to the account owner.</p>
-<div class="wide"><img class="diagram" src="arquitetura.svg" alt="Architecture diagram"></div>
-</section>
 
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">5. Following a packet</h1>
+<p>Four drawings close this chapter, on landscape pages: the overview, routing hop by hop, how a packet is judged and where the evidence goes.</p><div class='wide'><img src='diagrams/page-1.png' alt='Architecture diagram 1'></div><div class='wide'><img src='diagrams/page-2.png' alt='Architecture diagram 2'></div><div class='wide'><img src='diagrams/page-3.png' alt='Architecture diagram 3'></div><div class='wide'><img src='diagrams/page-4.png' alt='Architecture diagram 4'></div></section><section class="compact"><h1 id="following-a-packet">Following a packet</h1><p>Networks are easier to understand when you follow one packet through them. The three cases below cover what works, what is refused and what happens between two internal networks.</p>
 <p>Following one request from start to finish is the best way to understand the design, and also the way to troubleshoot it: when something fails, ask at which of these steps the packet stopped.</p>
 
-<h2>Case A: an allowed request to the internet</h2>
+<h2 id="following-a-packet-case-a-an-allowed-request-to-the-internet">Case A: an allowed request to the internet</h2>
 <p>An application in the <code>app</code> spoke (<code>10.1.0.x</code>) calls <code>https://api.github.com</code>.</p>
 <table>
   <tr><th>Step</th><th>What happens</th></tr>
@@ -185,17 +153,14 @@
   <tr><td>7</td><td>The internet gateway delivers it to the internet.</td></tr>
   <tr><td>8</td><td>The reply returns to the NAT gateway. The public subnet route table sends the spoke CIDR back through the firewall endpoint, then the Transit Gateway delivers it to the spoke.</td></tr>
 </table>
-<h2>Case B: a blocked request</h2>
+<h2 id="following-a-packet-case-b-a-blocked-request">Case B: a blocked request</h2>
 <p>The same application calls <code>https://example.com</code>. Steps 1 to 4 are identical. At step 5 the name matches no allow rule, so the default action drops the connection and writes an alert. The application sees a <b>timeout</b>, not an error message.</p>
-<h2>Case C: one spoke calls another</h2>
+<h2 id="following-a-packet-case-c-one-spoke-calls-another">Case C: one spoke calls another</h2>
 <p><code>app</code> opens TCP 443 on an instance of <code>data</code>. The packet goes to the Transit Gateway, to the inspection VPC and to the firewall, which matches rule <code>1000001</code>. The firewall subnet route table returns it to the Transit Gateway, whose <code>inspection</code> route table knows the <code>data</code> CIDR. On TCP 22 the same path ends at the firewall.</p>
-<h2>Why the return path matters</h2>
+<h2 id="following-a-packet-why-the-return-path-matters">Why the return path matters</h2>
 <p>A firewall that keeps state must see both directions of a conversation. The request leaves through the firewall because of the Transit Gateway subnet route table. The reply arrives at the NAT gateway, which on its own would send it straight back to the Transit Gateway. The route in the public subnet prevents that shortcut by sending the spoke addresses to the firewall endpoint. If this single route is missing, connections open and never receive an answer.</p>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">6. Design decisions</h1>
-<h2>Why a network firewall and not only security groups</h2>
+</section><section><h1 id="design-decisions">Design decisions</h1><p>Every design is a set of choices with a price. This chapter records them, so that someone adapting the module can disagree for a good reason.</p>
+<h2 id="design-decisions-why-a-network-firewall-and-not-only-security-groups">Why a network firewall and not only security groups</h2>
 <table>
   <tr><th>Control</th><th>Good at</th><th>Cannot do</th></tr>
   <tr><td>Security group</td><td>Allowing ports and sources per resource</td><td>Filter by domain name; deny explicitly</td></tr>
@@ -203,7 +168,7 @@
   <tr><td>Route 53 Resolver DNS Firewall</td><td>Blocking name resolution</td><td>Stop a connection made directly to an IP address</td></tr>
   <tr><td>AWS Network Firewall</td><td>Stateful inspection, domain and protocol rules, central logs</td><td>Replace the controls above: they are complementary layers</td></tr>
 </table>
-<h2>Centralized or distributed</h2>
+<h2 id="design-decisions-centralized-or-distributed">Centralized or distributed</h2>
 <table>
   <tr><th></th><th>Centralized (this project)</th><th>One firewall per VPC</th></tr>
   <tr><td>Policy and logs</td><td>One place</td><td>Repeated per VPC</td></tr>
@@ -211,7 +176,7 @@
   <tr><td>Extra cost</td><td>Transit Gateway attachments and data processing</td><td>None for the hub</td></tr>
   <tr><td>Failure impact</td><td>A wrong rule affects everyone</td><td>Limited to one VPC</td></tr>
 </table>
-<h2>Other choices</h2>
+<h2 id="design-decisions-other-choices">Other choices</h2>
 <table>
   <tr><th>Decision</th><th>Reason</th></tr>
   <tr><td>Strict rule order</td><td>Predictable evaluation by priority, required for a real default deny</td></tr>
@@ -220,13 +185,10 @@
   <tr><td><code>/28</code> subnets for attachment and firewall</td><td>Only service interfaces live there</td></tr>
   <tr><td>No TLS decryption</td><td>Avoids managing certificates on every client; the cost is trusting the SNI</td></tr>
 </table>
-</section>
-
-<section class="compact">
-<h1><img class="logo" src="aws-logo.png" alt="AWS">7. Network design and routing</h1>
+</section><section class="compact"><h1 id="network-design-and-routing">Network design and routing</h1>
 <p>The network is split into small pieces on purpose. A route table applies to a whole subnet, so every hop that needs a different decision needs its own subnet. That is why the inspection VPC has three kinds of subnet per zone even though it runs no application.</p>
 
-<h2>Address plan (example, two zones)</h2>
+<h2 id="network-design-and-routing-address-plan-example-two-zones">Address plan (example, two zones)</h2>
 <table>
   <tr><th>Network</th><th>us-east-1a</th><th>us-east-1b</th><th>Purpose</th></tr>
   <tr><td>Inspection VPC <code>10.100.0.0/16</code>: Transit Gateway subnet</td><td><code>10.100.0.0/28</code></td><td><code>10.100.0.16/28</code></td><td>Attachment interfaces</td></tr>
@@ -235,7 +197,7 @@
   <tr><td>Spoke <code>app</code> <code>10.1.0.0/16</code></td><td><code>10.1.0.0/24</code></td><td><code>10.1.1.0/24</code></td><td>Workloads</td></tr>
   <tr><td>Spoke <code>data</code> <code>10.2.0.0/16</code></td><td><code>10.2.0.0/24</code></td><td><code>10.2.1.0/24</code></td><td>Workloads</td></tr>
 </table>
-<h2>VPC route tables</h2>
+<h2 id="network-design-and-routing-vpc-route-tables">VPC route tables</h2>
 <table>
   <tr><th>Route table (per zone)</th><th>Destination</th><th>Next hop</th></tr>
   <tr><td>Spoke</td><td><code>0.0.0.0/0</code></td><td>Transit Gateway</td></tr>
@@ -245,7 +207,7 @@
   <tr><td>Inspection: public subnet</td><td><code>0.0.0.0/0</code></td><td>Internet gateway</td></tr>
   <tr><td>Inspection: public subnet</td><td>each spoke CIDR</td><td>Firewall endpoint of the same zone</td></tr>
 </table>
-<h2>Transit Gateway route tables</h2>
+<h2 id="network-design-and-routing-transit-gateway-route-tables">Transit Gateway route tables</h2>
 <p>Default association and propagation are disabled, so nothing is reachable unless declared.</p>
 <table>
   <tr><th>Route table</th><th>Associated attachments</th><th>Routes</th></tr>
@@ -253,13 +215,10 @@
   <tr><td><code>inspection</code></td><td>Inspection VPC</td><td>Propagated spoke CIDRs</td></tr>
 </table>
 <div class="note"><b>Appliance mode.</b> Without it, the Transit Gateway may send the request and the reply of one connection to firewall endpoints in different zones. A stateful firewall would then see only half of the conversation.</div>
-<h2>How to read these tables</h2>
+<h2 id="network-design-and-routing-how-to-read-these-tables">How to read these tables</h2>
 <p><code>0.0.0.0/0</code> means "any destination that no more specific line matches". When a table has both <code>0.0.0.0/0</code> and a spoke CIDR, the spoke line wins for spoke addresses, because it is more precise. This is how the firewall subnet sends internet traffic to NAT and spoke traffic back to the Transit Gateway.</p>
 <p>On the Transit Gateway, <b>association</b> answers "which table do I consult when a packet enters from this VPC", and <b>propagation</b> answers "in which table should this VPC's addresses appear". Spokes are associated with the <code>spokes</code> table, which only knows the way to inspection, and propagated into the <code>inspection</code> table, which knows the way back. No table lets one spoke reach another directly.</p>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">8. Resources</h1>
+</section><section class="compact"><h1 id="resources">Resources</h1>
 <p>Terraform creates many small resources for what looks like a simple drawing, mostly because each route, association and subnet is its own object. The table groups them by AWS service, so it can also be used to review permissions and cost.</p>
 
 <table>
@@ -273,7 +232,7 @@
   <tr><td>Example only</td><td>Two spoke VPCs with their flow logs; optionally two <code>t3.micro</code> instances with an SSM role and security groups</td></tr>
 </table>
 <p>With the test instances enabled, the example plans <b>89 resources</b>.</p>
-<h2>Module inputs</h2>
+<h2 id="resources-module-inputs">Module inputs</h2>
 <table>
   <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
   <tr><td><code>name</code></td><td>required</td><td>Prefix for every resource</td></tr>
@@ -284,12 +243,9 @@
   <tr><td><code>log_retention_days</code></td><td><code>365</code></td><td>Retention of all log groups</td></tr>
   <tr><td><code>delete_protection</code></td><td><code>true</code></td><td>Firewall delete protection; the example turns it off</td></tr>
 </table>
-<h2>Module outputs</h2>
+<h2 id="resources-module-outputs">Module outputs</h2>
 <p><code>transit_gateway_id</code>, <code>firewall_arn</code>, <code>nat_public_ips</code>, <code>log_groups</code>, <code>kms_key_arn</code>, <code>flow_logs</code>.</p>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">9. Firewall policy and rules</h1>
+</section><section><h1 id="firewall-policy-and-rules">Firewall policy and rules</h1>
 <p>A policy is read from top to bottom, like a checklist at a door. First: is this a web request to a known destination? Then: is it HTTPS from one of our networks to another? Then: is it something we explicitly refuse? If nothing matched, the answer is still no.</p>
 
 <p>Stateless traffic, including fragments, is forwarded to the stateful engine. The stateful engine uses <b>strict order</b>: rule groups are evaluated by priority, and the default action is <code>aws:drop_established</code> plus <code>aws:alert_established</code>.</p>
@@ -300,7 +256,7 @@
   <tr><td>30</td><td><code>egress-ports</code></td><td>Drops every other kind of traffic leaving the spokes</td></tr>
 </table>
 <p><code>HOME_NET</code> is set to the spoke CIDRs in every group, because the sources are outside the firewall VPC.</p>
-<h2>Anatomy of a rule</h2>
+<h2 id="firewall-policy-and-rules-anatomy-of-a-rule">Anatomy of a rule</h2>
 <p>The custom rules use the Suricata language. Reading <code>drop tcp $HOME_NET any -&gt; !$HOME_NET ![80,443] (flow:to_server; sid:1000002;)</code> from left to right:</p>
 <table>
   <tr><th>Part</th><th>Meaning</th></tr>
@@ -313,9 +269,9 @@
   <tr><td><code>msg</code></td><td>Text that appears in the alert log</td></tr>
   <tr><td><code>sid</code> and <code>rev</code></td><td>Unique rule number and its revision</td></tr>
 </table>
-<h2>East-west rule</h2>
+<h2 id="firewall-policy-and-rules-east-west-rule">East-west rule</h2>
 <pre>pass tcp $HOME_NET any -> $HOME_NET 443 (msg:"HTTPS between spokes"; flow:to_server; sid:1000001; rev:1;)</pre>
-<h2>Egress drop rules</h2>
+<h2 id="firewall-policy-and-rules-egress-drop-rules">Egress drop rules</h2>
 <table>
   <tr><th>SID</th><th>Drops</th><th>Why</th></tr>
   <tr><td>1000002</td><td>TCP to ports other than 80 and 443</td><td>SSH, DNS over TCP and any other non-web protocol</td></tr>
@@ -326,48 +282,42 @@
   <tr><td>1000004</td><td>All ICMP</td><td>No ping to the internet</td></tr>
 </table>
 <div class="note"><b>Effect on time sync.</b> Public NTP servers are blocked because they use UDP. Instances should use the Amazon Time Sync Service at <code>169.254.169.123</code>, which does not cross the firewall.</div>
-<h2>The allow list</h2>
+<h2 id="firewall-policy-and-rules-the-allow-list">The allow list</h2>
 <p>For HTTP the firewall reads the <code>Host</code> header; for HTTPS it reads the server name in the TLS greeting. An entry starting with a dot, such as <code>.github.com</code>, matches the domain and its subdomains. Keep the list short and specific, and remember that one application often needs several names: the site, its API, its download server and its certificate checks.</p>
-<h2>Why both a default action and drop rules</h2>
+<h2 id="firewall-policy-and-rules-why-both-a-default-action-and-drop-rules">Why both a default action and drop rules</h2>
 <p>The default drop acts once a connection is established and recognised. In testing, that left room for protocols in which the server speaks first: an SSH server on the internet could still send its greeting. The explicit rules refuse those cases by port and by protocol, and the default action remains as the safety net.</p>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">10. Security and logging</h1>
+</section><section><h1 id="security-and-logging">Security and logging</h1>
 <p>A firewall protects the traffic; this chapter is about protecting the firewall itself and keeping evidence. Three questions guide it: who can change the rules, who can read the records, and for how long they are kept.</p>
 
-<h2>Encryption</h2>
+<h2 id="security-and-logging-encryption">Encryption</h2>
 <p>A customer managed KMS key with rotation encrypts the firewall, the firewall policy, the three rule groups and the log groups. The key policy grants the account root and the CloudWatch Logs service, the latter limited to log groups of the same account and region. Deletion is scheduled with a 7-day window.</p>
-<h2>Logs</h2>
+<h2 id="security-and-logging-logs">Logs</h2>
 <table>
   <tr><th>Log group</th><th>Content</th></tr>
   <tr><td><code>/aws/network-firewall/&lt;name&gt;/alert</code></td><td>Connections that matched a drop or alert rule</td></tr>
   <tr><td><code>/aws/network-firewall/&lt;name&gt;/flow</code></td><td>Network flows seen by the firewall</td></tr>
   <tr><td><code>/aws/vpc/&lt;name&gt;/flow</code></td><td>VPC Flow Logs of the inspection VPC, and of the spokes in the example</td></tr>
 </table>
-<h2>Static analysis</h2>
+<h2 id="security-and-logging-static-analysis">Static analysis</h2>
 <p>Checkov runs in CI and fails the build on new findings. Result at the time of writing: <b>85 passed, 0 failed, 2 skipped</b>.</p>
 <table>
   <tr><th>Exception</th><th>Reason</th></tr>
   <tr><td>Firewall delete protection (<code>CKV_AWS_344</code>)</td><td>On by default; the example turns it off so that destroy works</td></tr>
   <tr><td>Open egress on the test security group (<code>CKV_AWS_382</code>)</td><td>Intentional, so that the firewall is what blocks the traffic</td></tr>
 </table>
-<h2>Which log answers which question</h2>
+<h2 id="security-and-logging-which-log-answers-which-question">Which log answers which question</h2>
 <p><b>"Why was my application blocked?"</b> Start with the alert log: it shows source, destination, port, server name and the rule that matched. <b>"What talked to what, and how much?"</b> Use the firewall flow log. <b>"Did the packet even reach the inspection VPC?"</b> Use VPC Flow Logs: if nothing appears there, the problem is routing, not filtering.</p>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">11. Deployment</h1>
+</section><section><h1 id="deployment">Deployment</h1>
 <p>Start with the example, in an account used for testing. It builds a complete environment, including the two spokes, so nothing existing is touched. Always read the plan before applying: it should only add resources on a first run.</p>
 
-<h2>Requirements</h2>
+<h2 id="deployment-requirements">Requirements</h2>
 <p>Terraform 1.5 or later, AWS provider 5.x, credentials allowed to manage VPC, Transit Gateway, Network Firewall, KMS, IAM and CloudWatch Logs. The test script also needs the AWS CLI and <code>jq</code>.</p>
-<h2>Run the example</h2>
+<h2 id="deployment-run-the-example">Run the example</h2>
 <pre>cd examples/two-spokes
 terraform init
 terraform plan
 terraform apply    # creates billable resources</pre>
-<h2>Use the module</h2>
+<h2 id="deployment-use-the-module">Use the module</h2>
 <pre>module "inspection" {
   source             = "./modules/inspection"
   name               = "prod"
@@ -383,45 +333,14 @@ terraform apply    # creates billable resources</pre>
   }
 }</pre>
 <p>Point the default route of each spoke route table to <code>module.inspection.transit_gateway_id</code>.</p>
-<h2>Adopting it on existing VPCs</h2>
+<h2 id="deployment-adopting-it-on-existing-vpcs">Adopting it on existing VPCs</h2>
 <ol>
   <li>Make sure no CIDR overlaps with the inspection VPC or with another spoke.</li>
   <li>List the domains the workloads really need, starting from current DNS or proxy logs.</li>
   <li>Move one non-production spoke first and watch the alert log.</li>
   <li>Change the default route of the remaining spokes, one at a time.</li>
 </ol>
-</section>
-
-<section class="compact">
-<h1><img class="logo" src="aws-logo.png" alt="AWS">12. Code walkthrough</h1>
-<p>The code is split so that the module can be reused without the example. The module receives VPCs that already exist and returns a Transit Gateway; the example plays the role of the team that owns the applications.</p>
-
-<h2>How Terraform works here</h2>
-<p><code>terraform init</code> downloads the AWS provider, <code>terraform plan</code> shows what would change without changing anything, <code>terraform apply</code> makes the change and <code>terraform destroy</code> removes it. Terraform keeps a <b>state file</b> that maps the code to the real resources; keep it private, and in a remote backend for team use.</p>
-<h2>File by file</h2>
-<table>
-  <tr><th>File</th><th>What to look for</th></tr>
-  <tr><td><code>modules/inspection/main.tf</code></td><td><code>locals</code> builds the zone map, the spoke CIDR list, every (zone, spoke) pair used by the return routes, and the firewall endpoint of each zone. Then: VPC, subnets, NAT, Transit Gateway, route tables.</td></tr>
-  <tr><td><code>modules/inspection/firewall.tf</code></td><td>Three rule groups, the policy that orders them, the firewall and its logging configuration</td></tr>
-  <tr><td><code>modules/inspection/security.tf</code></td><td>KMS key and policy, VPC Flow Logs with their log group and IAM role</td></tr>
-  <tr><td><code>modules/inspection/variables.tf</code></td><td>What the caller decides</td></tr>
-  <tr><td><code>modules/inspection/outputs.tf</code></td><td>What the caller receives, such as the Transit Gateway id for the spoke routes</td></tr>
-  <tr><td><code>examples/two-spokes/main.tf</code></td><td>The two spoke VPCs, their route to the Transit Gateway and the module call</td></tr>
-  <tr><td><code>examples/two-spokes/test-instances.tf</code></td><td>Optional instances, listening on 443 and 22 so that there is something to reach</td></tr>
-</table>
-<h2>A detail worth understanding: finding the endpoints</h2>
-<p>AWS creates one firewall endpoint per zone and only reports its id after the firewall exists. The module reads it from <code>firewall_status</code> and indexes by zone, so each route points to the local endpoint:</p>
-<pre>endpoints = {
-  for s in aws_networkfirewall_firewall.this.firewall_status[0].sync_states :
-  s.availability_zone => s.attachment[0].endpoint_id
-}</pre>
-<h2>Two ideas used throughout the module</h2>
-<p><b>One block, many resources.</b> <code>for_each</code> creates a copy per zone or per spoke. Adding a third spoke means adding one entry to the <code>spokes</code> map; routes, attachments and rule variables follow from it.</p>
-<p><b>Derived values.</b> The spoke CIDR list feeds both the routes and the firewall rules, so the two cannot drift apart. A spoke that is routed is also a spoke that is filtered.</p>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">13. Testing and results</h1>
+</section><section><h1 id="testing-and-results">Testing and results</h1>
 <p>A firewall rule that was never tested is an assumption. Each rule here has at least one request that should succeed or fail because of it, run from inside a spoke exactly as an application would.</p>
 
 <p>The infrastructure was created from an empty state in <code>us-east-1</code>, checked from the instance in the <code>app</code> spoke, and destroyed afterwards. The instance in the <code>data</code> spoke sits in the other zone.</p>
@@ -443,7 +362,7 @@ terraform -chdir=examples/two-spokes destroy -var create_test_instances=true</pr
   <tr><td>11</td><td>TCP 443 to the other spoke, in another zone</td><td>allowed</td></tr>
   <tr><td>12</td><td>TCP 22 to the other spoke</td><td>blocked</td></tr>
 </table>
-<h2>What each check really does</h2>
+<h2 id="testing-and-results-what-each-check-really-does">What each check really does</h2>
 <table>
   <tr><th>Check</th><th>Command run inside the <code>app</code> instance</th></tr>
   <tr><td>Allowed HTTPS</td><td><code>curl -m 10 https://api.github.com</code></td></tr>
@@ -455,29 +374,26 @@ terraform -chdir=examples/two-spokes destroy -var create_test_instances=true</pr
   <tr><td>Between spokes</td><td><code>curl http://&lt;data ip&gt;:443/</code> and <code>:22/</code></td></tr>
 </table>
 <p>A check for a blocked destination passes when the command fails. That is why each one has an allowed counterpart: it proves that the path works and that the block is deliberate.</p>
-<h2>What testing changed in the design</h2>
+<h2 id="testing-and-results-what-testing-changed-in-the-design">What testing changed in the design</h2>
 <table>
   <tr><th>Observed</th><th>Change</th></tr>
   <tr><td>With only the default drop action, an SSH server on the internet still answered</td><td>Explicit egress drop rules</td></tr>
   <tr><td>SSH over port 443 worked</td><td>Protocol checks: only TLS on 443, only HTTP on 80</td></tr>
   <tr><td>A new rule also blocked traffic between spokes, because <code>$EXTERNAL_NET</code> still included them</td><td>Destinations written as <code>!$HOME_NET</code></td></tr>
 </table>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">14. Operations and troubleshooting</h1>
+</section><section class="compact"><h1 id="operations-and-troubleshooting">Operations and troubleshooting</h1><p>With default deny, a timeout is often the firewall doing its job. The habit that saves time is to look at the alert log before looking at the application.</p>
 <p>Day to day work is mostly two requests: "my application needs a new destination" and "something stopped working". The first is a reviewed change to one list. The second is answered by the logs before anyone changes a rule.</p>
 
-<h2>Allow a new domain</h2>
+<h2 id="operations-and-troubleshooting-allow-a-new-domain">Allow a new domain</h2>
 <p>Add it to <code>allowed_domains</code>, review the plan (only the rule group should change) and apply. Run the test script again.</p>
-<h2>Find what is being blocked</h2>
+<h2 id="operations-and-troubleshooting-find-what-is-being-blocked">Find what is being blocked</h2>
 <p>CloudWatch Logs Insights, on the alert log group:</p>
 <pre>fields @timestamp, event.src_ip, event.dest_ip, event.dest_port,
        event.tls.sni, event.alert.signature
 | filter event.alert.action = "blocked"
 | sort @timestamp desc
 | limit 50</pre>
-<h2>Common symptoms</h2>
+<h2 id="operations-and-troubleshooting-common-symptoms">Common symptoms</h2>
 <table>
   <tr><th>Symptom</th><th>Check</th></tr>
   <tr><td>Everything times out</td><td>Spoke default route, Transit Gateway associations and firewall status</td></tr>
@@ -485,7 +401,7 @@ terraform -chdir=examples/two-spokes destroy -var create_test_instances=true</pr
   <tr><td>SSM instance stays offline</td><td><code>.amazonaws.com</code> must be allowed, or use VPC endpoints</td></tr>
   <tr><td>Connections break between zones</td><td>Appliance mode on the inspection attachment</td></tr>
 </table>
-<h2>A method for a failing connection</h2>
+<h2 id="operations-and-troubleshooting-a-method-for-a-failing-connection">A method for a failing connection</h2>
 <ol>
   <li>Note source, destination, port and time.</li>
   <li>Search the alert log for the destination. If it is there, the rule name says why.</li>
@@ -493,24 +409,46 @@ terraform -chdir=examples/two-spokes destroy -var create_test_instances=true</pr
   <li>If the packet never arrived, check route tables and Transit Gateway associations.</li>
   <li>If it arrived, was not blocked and got no answer, check the destination itself and its security group.</li>
 </ol>
-</section>
+</section><section><h1 id="code-walkthrough">Code walkthrough</h1>
+<p>The code is split so that the module can be reused without the example. The module receives VPCs that already exist and returns a Transit Gateway; the example plays the role of the team that owns the applications.</p>
 
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">15. Deep dive for specialists</h1>
-<h2>Symmetry</h2>
+<h2 id="code-walkthrough-how-terraform-works-here">How Terraform works here</h2>
+<p><code>terraform init</code> downloads the AWS provider, <code>terraform plan</code> shows what would change without changing anything, <code>terraform apply</code> makes the change and <code>terraform destroy</code> removes it. Terraform keeps a <b>state file</b> that maps the code to the real resources; keep it private, and in a remote backend for team use.</p>
+<h2 id="code-walkthrough-file-by-file">File by file</h2>
+<table>
+  <tr><th>File</th><th>What to look for</th></tr>
+  <tr><td><code>modules/inspection/main.tf</code></td><td><code>locals</code> builds the zone map, the spoke CIDR list, every (zone, spoke) pair used by the return routes, and the firewall endpoint of each zone. Then: VPC, subnets, NAT, Transit Gateway, route tables.</td></tr>
+  <tr><td><code>modules/inspection/firewall.tf</code></td><td>Three rule groups, the policy that orders them, the firewall and its logging configuration</td></tr>
+  <tr><td><code>modules/inspection/security.tf</code></td><td>KMS key and policy, VPC Flow Logs with their log group and IAM role</td></tr>
+  <tr><td><code>modules/inspection/variables.tf</code></td><td>What the caller decides</td></tr>
+  <tr><td><code>modules/inspection/outputs.tf</code></td><td>What the caller receives, such as the Transit Gateway id for the spoke routes</td></tr>
+  <tr><td><code>examples/two-spokes/main.tf</code></td><td>The two spoke VPCs, their route to the Transit Gateway and the module call</td></tr>
+  <tr><td><code>examples/two-spokes/test-instances.tf</code></td><td>Optional instances, listening on 443 and 22 so that there is something to reach</td></tr>
+</table>
+<h2 id="code-walkthrough-a-detail-worth-understanding-finding-the-endpoints">A detail worth understanding: finding the endpoints</h2>
+<p>AWS creates one firewall endpoint per zone and only reports its id after the firewall exists. The module reads it from <code>firewall_status</code> and indexes by zone, so each route points to the local endpoint:</p>
+<pre>endpoints = {
+  for s in aws_networkfirewall_firewall.this.firewall_status[0].sync_states :
+  s.availability_zone => s.attachment[0].endpoint_id
+}</pre>
+<h2 id="code-walkthrough-two-ideas-used-throughout-the-module">Two ideas used throughout the module</h2>
+<p><b>One block, many resources.</b> <code>for_each</code> creates a copy per zone or per spoke. Adding a third spoke means adding one entry to the <code>spokes</code> map; routes, attachments and rule variables follow from it.</p>
+<p><b>Derived values.</b> The spoke CIDR list feeds both the routes and the firewall rules, so the two cannot drift apart. A spoke that is routed is also a spoke that is filtered.</p>
+</section><section><h1 id="deep-dive-for-specialists">Deep dive for specialists</h1>
+<h2 id="deep-dive-for-specialists-symmetry">Symmetry</h2>
 <p>The Transit Gateway chooses a zone for the inspection attachment by flow hash when appliance mode is on, and keeps it for the life of the flow. Without appliance mode it prefers the zone of origin, so east-west traffic between zones would be inspected by two different endpoints.</p>
-<h2>Evaluation order</h2>
+<h2 id="deep-dive-for-specialists-evaluation-order">Evaluation order</h2>
 <p>With strict order, rule groups run by ascending priority and a matching <code>pass</code> ends the evaluation. The domain allow list therefore wins over the later drop rules, which only see what was not already accepted. The default actions act on established connections, which explains why handshakes and server-first protocols need explicit rules.</p>
-<h2>HOME_NET in a centralized deployment</h2>
+<h2 id="deep-dive-for-specialists-home-net-in-a-centralized-deployment">HOME_NET in a centralized deployment</h2>
 <p>By default <code>HOME_NET</code> is the CIDR of the firewall VPC, which here contains no workloads. Every rule group overrides it with the spoke CIDRs. <code>EXTERNAL_NET</code> keeps its default definition, so destinations are written as <code>!$HOME_NET</code>.</p>
-<h2>Trust boundaries</h2>
+<h2 id="deep-dive-for-specialists-trust-boundaries">Trust boundaries</h2>
 <ul>
   <li>SNI and the HTTP <code>Host</code> header are declared by the client. A hostile workload can lie; decryption with TLS inspection or an explicit proxy closes that gap.</li>
   <li>The VPC resolver is reachable without the firewall, so DNS tunnelling needs DNS Firewall.</li>
   <li>Traffic to AWS services through VPC endpoints in a spoke stays inside that spoke and is not inspected.</li>
   <li>IPv6 is not configured. Enabling it in a spoke requires equivalent routes and rules.</li>
 </ul>
-<h2>Before production</h2>
+<h2 id="deep-dive-for-specialists-before-production">Before production</h2>
 <ul>
   <li>Narrow the allow list, especially <code>.amazonaws.com</code>.</li>
   <li>Keep delete protection on and use a remote, locked Terraform state.</li>
@@ -519,13 +457,10 @@ terraform -chdir=examples/two-spokes destroy -var create_test_instances=true</pr
   <li>Test the loss of an Availability Zone.</li>
   <li>Change rules through pull requests, and test them in a non-production copy first.</li>
 </ul>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">16. Cost, limitations and decommissioning</h1>
+</section><section><h1 id="cost-limitations-and-decommissioning">Cost, limitations and decommissioning</h1>
 <p>This architecture is paid mostly for existing, not for being used: firewall endpoints, NAT gateways and attachments are billed every hour. It makes sense when several VPCs share it. For a test, create it, run the checks and destroy it the same day.</p>
 
-<h2>What is billed</h2>
+<h2 id="cost-limitations-and-decommissioning-what-is-billed">What is billed</h2>
 <table>
   <tr><th>Item (two zones, two spokes)</th><th>Billed by</th></tr>
   <tr><td>2 Network Firewall endpoints</td><td>hour and GB processed</td></tr>
@@ -534,7 +469,7 @@ terraform -chdir=examples/two-spokes destroy -var create_test_instances=true</pr
   <tr><td>KMS key, CloudWatch Logs</td><td>month, requests and GB</td></tr>
 </table>
 <p>Check the current AWS pricing pages before applying. These resources are charged while they exist, even without traffic.</p>
-<h2>Limitations</h2>
+<h2 id="cost-limitations-and-decommissioning-limitations">Limitations</h2>
 <ul>
   <li>DNS queries to the VPC resolver do not cross the firewall; use Route 53 Resolver DNS Firewall.</li>
   <li>TLS is filtered by server name. Payloads are not decrypted, and a client can declare a false name.</li>
@@ -542,14 +477,11 @@ terraform -chdir=examples/two-spokes destroy -var create_test_instances=true</pr
   <li>One region. The loss of an Availability Zone was not tested.</li>
   <li>Inbound traffic from the internet is outside the scope of this design.</li>
 </ul>
-<h2>Decommissioning</h2>
+<h2 id="cost-limitations-and-decommissioning-decommissioning">Decommissioning</h2>
 <pre>cd examples/two-spokes
 terraform destroy</pre>
 <p>If delete protection is on, apply <code>delete_protection = false</code> before destroying. The KMS key remains pending deletion for 7 days.</p>
-</section>
-
-<section>
-<h1><img class="logo" src="aws-logo.png" alt="AWS">17. Glossary and references</h1>
+</section><section><h1 id="glossary-and-references">Glossary and references</h1>
 <table>
   <tr><th>Term</th><th>Meaning</th></tr>
   <tr><td>Appliance mode</td><td>Transit Gateway option that keeps a flow in one zone of an inspection VPC</td></tr>
@@ -563,7 +495,7 @@ terraform destroy</pre>
   <tr><td>Checkov</td><td>Tool that analyses Terraform code for insecure settings</td></tr>
   <tr><td>CI</td><td>Automatic checks that run on every change sent to the repository</td></tr>
 </table>
-<h2>Official references</h2>
+<h2 id="glossary-and-references-official-references">Official references</h2>
 <ul>
   <li>AWS Network Firewall Developer Guide: <code>docs.aws.amazon.com/network-firewall/</code></li>
   <li>AWS Transit Gateway: <code>docs.aws.amazon.com/vpc/latest/tgw/</code></li>
@@ -571,7 +503,4 @@ terraform destroy</pre>
   <li>Terraform AWS provider: <code>registry.terraform.io/providers/hashicorp/aws</code></li>
 </ul>
 <p style="margin-top:8mm;font-size:8.5pt;color:#6b7280">AWS and the AWS logo are trademarks of Amazon.com, Inc. or its affiliates. This is an independent document, not produced or endorsed by Amazon Web Services.</p>
-</section>
-
-</body>
-</html>
+</section></body></html>
